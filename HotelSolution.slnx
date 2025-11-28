@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="Hotel.Api/Hotel.Api.csproj" Id="5e3b3da9-5e5e-41b5-9442-42d12c058837" />
+  <Project Path="Hotel.Application/Hotel.Application.csproj" Id="b8096b48-1cd0-4b82-b87d-ed6a712a4342" />
+  <Project Path="Hotel.Domain/Hotel.Domain.csproj" Id="6cca50dd-b9aa-4b54-bbec-6a7b72b61095" />
+  <Project Path="Hotel.Infrastructure/Hotel.Infrastructure.csproj" Id="22240d7e-e9bc-4ac3-8bb7-d153345eda3e" />
+</Solution>
