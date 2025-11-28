@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using System.ComponentModel.DataAnnotations;
 using Hotel.Application.Interfaces;
 using Hotel.Domain.Entities;
 
@@ -12,7 +13,10 @@ public class ReservationsController : ControllerBase
     private readonly IRoomRepository _roomRepo;
     private readonly IClientRepository _clientRepo;
 
-    public ReservationsController(IReservationRepository reservationRepo, IRoomRepository roomRepo, IClientRepository clientRepo)
+    public ReservationsController(
+        IReservationRepository reservationRepo,
+        IRoomRepository roomRepo,
+        IClientRepository clientRepo)
     {
         _reservationRepo = reservationRepo;
         _roomRepo = roomRepo;
@@ -22,13 +26,28 @@ public class ReservationsController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateReservationDto dto)
     {
+        // Validation automatique du DTO
+        if (!ModelState.IsValid) return BadRequest(ModelState);
+
         var client = await _clientRepo.GetByIdAsync(dto.ClientId);
         if (client == null) return BadRequest("Client not found");
 
-        // simple availability check
-        var conflicts = await _reservationRepo.GetByDateRangeAsync(dto.StartDate, dto.StartDate.AddDays(dto.Nights));
-        if (dto.PreferredRoomId.HasValue && conflicts.Any(r => r.RoomId == dto.PreferredRoomId.Value))
-            return BadRequest("Room not available");
+        // Vérification disponibilité chambre
+        var conflicts = await _reservationRepo.GetByDateRangeAsync(
+            dto.StartDate, dto.StartDate.AddDays(dto.Nights));
+
+        if (dto.PreferredRoomId.HasValue)
+        {
+            // Vérifie que la chambre demandée n'est pas occupée pendant toute la période
+            bool roomTaken = conflicts.Any(r =>
+                r.RoomId == dto.PreferredRoomId.Value &&
+                DateRangesOverlap(dto.StartDate, dto.StartDate.AddDays(dto.Nights),
+                                  r.StartDate, r.StartDate.AddDays(r.Nights))
+            );
+
+            if (roomTaken)
+                return BadRequest("Room not available for the selected dates");
+        }
 
         var reservation = new Reservation
         {
@@ -41,7 +60,16 @@ public class ReservationsController : ControllerBase
         await _reservationRepo.AddAsync(reservation);
         await _reservationRepo.SaveChangesAsync();
 
-        return CreatedAtAction(nameof(Get), new { id = reservation.Id }, reservation);
+        var response = new ReservationResponseDto
+        {
+            Id = reservation.Id,
+            ClientId = reservation.ClientId,
+            StartDate = reservation.StartDate,
+            Nights = reservation.Nights,
+            RoomId = reservation.RoomId
+        };
+
+        return CreatedAtAction(nameof(Get), new { id = reservation.Id }, response);
     }
 
     [HttpGet("{id}")]
@@ -49,9 +77,59 @@ public class ReservationsController : ControllerBase
     {
         var res = await _reservationRepo.GetByIdAsync(id);
         if (res == null) return NotFound();
-        return Ok(res);
+
+        var dto = new ReservationResponseDto
+        {
+            Id = res.Id,
+            ClientId = res.ClientId,
+            StartDate = res.StartDate,
+            Nights = res.Nights,
+            RoomId = res.RoomId
+        };
+
+        return Ok(dto);
+    }
+
+    // ------------------- Méthode utilitaire pour chevauchement de dates -------------------
+    private bool DateRangesOverlap(DateTime startA, DateTime endA, DateTime startB, DateTime endB)
+    {
+        return startA < endB && startB < endA;
     }
 }
 
-public record CreateReservationDto(Guid ClientId, DateTime StartDate, int Nights, int? PreferredRoomId);
+// ------------------- DTO pour la création -------------------
+public record CreateReservationDto(
+    [Required(ErrorMessage = "ClientId is required")]
+    Guid ClientId,
 
+    [Required(ErrorMessage = "StartDate is required")]
+    [FutureDate(ErrorMessage = "StartDate must be today or in the future")]
+    DateTime StartDate,
+
+    [Range(1, 365, ErrorMessage = "Nights must be between 1 and 365")]
+    int Nights,
+
+    int? PreferredRoomId
+);
+
+// ------------------- DTO pour la réponse -------------------
+public class ReservationResponseDto
+{
+    public Guid Id { get; set; }
+    public Guid ClientId { get; set; }
+    public DateTime StartDate { get; set; }
+    public int Nights { get; set; }
+    public int? RoomId { get; set; }
+}
+
+// ------------------- Attribut de validation pour date future -------------------
+public class FutureDateAttribute : ValidationAttribute
+{
+    public override bool IsValid(object value)
+    {
+        if (value is DateTime date)
+            return date.Date >= DateTime.Today;
+
+        return false;
+    }
+}

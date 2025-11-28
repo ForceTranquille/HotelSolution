@@ -8,6 +8,8 @@ public class Room
     public string Number { get; set; } = null!;
     public string Type { get; set; } = null!;
     public decimal PricePerNight { get; set; }
+    public string? Description { get; set; }
+
     public RoomStatus Status { get; set; } = RoomStatus.Available;
 
     public List<Reservation> Reservations { get; set; } = new();
