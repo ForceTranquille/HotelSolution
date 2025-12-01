@@ -1,64 +1,108 @@
-﻿using Hotel.Application.Interfaces;
-using Hotel.Application.DTOs;
+﻿using Hotel.Application.DTOs.Reservations;
+using Hotel.Application.Interfaces;
 using Hotel.Domain.Entities;
+using Hotel.Domain.Enums;
+using System;
+using System.Linq;
+using System.Threading.Tasks;
 
-namespace Hotel.Application.Services;
-
-public class ReservationService : IReservationService
+namespace Hotel.Application.Services
 {
-    private readonly IReservationRepository _reservationRepo;
-    private readonly IClientRepository _clientRepo;
-    private readonly IRoomRepository _roomRepo;
-
-    public ReservationService(IReservationRepository reservationRepo, IClientRepository clientRepo, IRoomRepository roomRepo)
+    public class ReservationService : IReservationService
     {
-        _reservationRepo = reservationRepo;
-        _clientRepo = clientRepo;
-        _roomRepo = roomRepo;
-    }
+        private readonly IReservationRepository _reservationRepo;
+        private readonly IClientRepository _clientRepo;
+        private readonly IRoomRepository _roomRepo;
 
-    public async Task<ReservationResultDto> CreateReservationAsync(CreateReservationDto dto)
-    {
-        var client = await _clientRepo.GetByIdAsync(dto.ClientId);
-        if (client == null) throw new ArgumentException("Client not found");
-
-        // simple availability check — prefered room
-        var conflicts = await _reservationRepo.GetByDateRangeAsync(dto.StartDate, dto.StartDate.AddDays(dto.Nights));
-        if (dto.PreferredRoomId.HasValue && conflicts.Any(r => r.RoomId == dto.PreferredRoomId.Value && r.Status != ReservationStatus.Cancelled))
-            throw new InvalidOperationException("Preferred room unavailable");
-
-        var reservation = new Reservation
+        public ReservationService(
+            IReservationRepository reservationRepo,
+            IClientRepository clientRepo,
+            IRoomRepository roomRepo)
         {
-            ClientId = dto.ClientId,
-            StartDate = dto.StartDate,
-            Nights = dto.Nights,
-            RoomId = dto.PreferredRoomId
-        };
+            _reservationRepo = reservationRepo;
+            _clientRepo = clientRepo;
+            _roomRepo = roomRepo;
+        }
 
-        await _reservationRepo.AddAsync(reservation);
-        await _reservationRepo.SaveChangesAsync();
+        public async Task<ReservationResultDto> CreateReservationAsync(CreateReservationDto dto)
+        {
+            // Vérifier que le client existe
+            var client = await _clientRepo.GetByIdAsync(dto.ClientId);
+            if (client == null)
+                throw new ArgumentException("Client not found");
 
-        return new ReservationResultDto(reservation.Id, reservation.ReservationNumber, reservation.ClientId, reservation.RoomId, reservation.StartDate, reservation.Nights, reservation.Status.ToString());
-    }
+            // Récupérer toutes les réservations qui chevauchent la période demandée
+            var conflicts = await _reservationRepo.GetByDateRangeAsync(dto.StartDate, dto.StartDate.AddDays(dto.Nights));
 
-    public async Task<ReservationResultDto?> GetReservationAsync(Guid id)
-    {
-        var r = await _reservationRepo.GetByIdAsync(id);
-        if (r == null) return null;
-        return new ReservationResultDto(r.Id, r.ReservationNumber, r.ClientId, r.RoomId, r.StartDate, r.Nights, r.Status.ToString());
-    }
+            Guid? roomIdToAssign = null;
 
-    public async Task CancelReservationAsync(Guid id)
-    {
-        var r = await _reservationRepo.GetByIdAsync(id) ?? throw new ArgumentException("Reservation not found");
-        r.Status = ReservationStatus.Cancelled;
-        _reservationRepo.Update(r);
-        await _reservationRepo.SaveChangesAsync();
-    }
+            if (dto.PreferredRoomId.HasValue)
+            {
+                var preferredRoom = await _roomRepo.GetByIdAsync(dto.PreferredRoomId.Value);
+                if (preferredRoom == null)
+                    throw new ArgumentException("Preferred room does not exist");
 
-    public async Task<IEnumerable<ReservationResultDto>> GetReservationsByRangeAsync(DateTime start, DateTime end)
-    {
-        var list = await _reservationRepo.GetByDateRangeAsync(start, end);
-        return list.Select(r => new ReservationResultDto(r.Id, r.ReservationNumber, r.ClientId, r.RoomId, r.StartDate, r.Nights, r.Status.ToString()));
+                // Vérifier si la chambre est déjà prise pour ces dates
+                bool roomTaken = conflicts.Any(r =>
+                    r.RoomId == preferredRoom.Id && r.Status != ReservationStatus.Cancelled);
+
+                if (roomTaken)
+                    throw new InvalidOperationException("Preferred room is not available");
+
+                roomIdToAssign = preferredRoom.Id;
+            }
+            else
+            {
+                // Trouver la première chambre disponible
+                var allRooms = await _roomRepo.ListAsync();
+                var freeRoom = allRooms.FirstOrDefault(r =>
+                    !conflicts.Any(c => c.RoomId == r.Id && c.Status != ReservationStatus.Cancelled));
+
+                if (freeRoom == null)
+                    throw new InvalidOperationException("No available rooms for the selected dates");
+
+                roomIdToAssign = freeRoom.Id;
+            }
+
+            // Créer la réservation
+            var reservation = new Reservation
+            {
+                ClientId = dto.ClientId,
+                RoomId = roomIdToAssign,
+                StartDate = dto.StartDate,
+                Nights = dto.Nights,
+                Status = ReservationStatus.Booked
+            };
+
+            await _reservationRepo.AddAsync(reservation);
+            await _reservationRepo.SaveChangesAsync();
+
+            // Retourner un DTO propre
+            return new ReservationResultDto(reservation);
+        }
+
+        public async Task<ReservationResultDto?> GetReservationAsync(Guid id)
+        {
+            var reservation = await _reservationRepo.GetByIdAsync(id);
+            if (reservation == null) return null;
+
+            return new ReservationResultDto(reservation);
+        }
+
+        public async Task CancelReservationAsync(Guid id)
+        {
+            var reservation = await _reservationRepo.GetByIdAsync(id)
+                ?? throw new ArgumentException("Reservation not found");
+
+            reservation.Status = ReservationStatus.Cancelled;
+            _reservationRepo.Update(reservation);
+            await _reservationRepo.SaveChangesAsync();
+        }
+
+        public async Task<IEnumerable<ReservationResultDto>> GetReservationsByRangeAsync(DateTime start, DateTime end)
+        {
+            var reservations = await _reservationRepo.GetByDateRangeAsync(start, end);
+            return reservations.Select(r => new ReservationResultDto(r));
+        }
     }
 }

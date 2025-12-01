@@ -1,43 +1,37 @@
 ﻿using Hotel.Application.Interfaces;
 using Hotel.Domain.Entities;
+using Hotel.Domain.Enums;
 using Hotel.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hotel.Infrastructure.Repositories;
 
-public class RoomRepository : GenericRepository<Room>, IRoomRepository
+public class RoomRepository(HotelDbContext ctx) : GenericRepository<Room>(ctx), IRoomRepository
 {
-    private readonly HotelDbContext _ctx;
 
-    public RoomRepository(HotelDbContext ctx) : base(ctx)
+    // ------------------- 1. Récupérer une chambre par numéro -------------------
+    public async Task<Room?> GetByNumberAsync(string number)
     {
-        _ctx = ctx;
+        return await _ctx.Rooms.FirstOrDefaultAsync(r => r.Number == number);
     }
 
-    // Récupérer les chambres disponibles sur une plage de dates, optionnellement filtrées par type
+    // ------------------- 2. Récupérer les chambres disponibles -------------------
     public async Task<IEnumerable<Room>> GetAvailableRoomsAsync(DateTime start, DateTime end, string? type = null)
     {
-        // Étape 1 : récupérer les IDs des chambres déjà réservées
-        var reservedRoomIds = await _ctx.Reservations
-            .Where(r => r.StartDate < end && r.StartDate.AddDays(r.Nights) > start
-                        && r.Status != ReservationStatus.Cancelled)
-            .Select(r => r.RoomId)
-            .Where(id => id.HasValue)  // filtrer les null
-            .Select(id => id!.Value)
-            .ToListAsync();
-
-        // Étape 2 : filtrer les chambres disponibles
         var query = _ctx.Rooms.AsQueryable();
 
-        if (reservedRoomIds.Any())
-        {
-            query = query.Where(r => !reservedRoomIds.Contains(r.Id));
-        }
+        // Filtrer les chambres réservées
+        query = query.Where(r => !_ctx.Reservations
+            .Where(res => res.StartDate < end && res.EndDate > start
+                          && res.Status != ReservationStatus.Cancelled
+                          && res.RoomId.HasValue)
+            .Select(res => res.RoomId!.Value)
+            .Contains(r.Id)
+        );
 
+        // Filtrer par type si nécessaire
         if (!string.IsNullOrEmpty(type))
-        {
             query = query.Where(r => r.Type == type);
-        }
 
         return await query.ToListAsync();
     }

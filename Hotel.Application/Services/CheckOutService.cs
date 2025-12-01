@@ -1,26 +1,17 @@
 ﻿using Hotel.Application.Interfaces;
 using Hotel.Domain.Entities;
-using Hotel.Application.DTOs;
+using Hotel.Domain.Enums;
 
 namespace Hotel.Application.Services;
 
-public class CheckOutService : ICheckOutService
+public class CheckOutService(IReservationRepository reservationRepo, IRoomRepository roomRepo,
+    IGenericRepository<Invoice> invoiceRepo, IGenericRepository<InvoiceLine> invoiceLineRepo, IGenericRepository<Payment> paymentRepo) : ICheckOutService
 {
-    private readonly IReservationRepository _reservationRepo;
-    private readonly IRoomRepository _roomRepo;
-    private readonly IGenericRepository<Invoice> _invoiceRepo;
-    private readonly IGenericRepository<InvoiceLine> _invoiceLineRepo;
-    private readonly IGenericRepository<Payment> _paymentRepo;
-
-    public CheckOutService(IReservationRepository reservationRepo, IRoomRepository roomRepo,
-        IGenericRepository<Invoice> invoiceRepo, IGenericRepository<InvoiceLine> invoiceLineRepo, IGenericRepository<Payment> paymentRepo)
-    {
-        _reservationRepo = reservationRepo;
-        _roomRepo = roomRepo;
-        _invoiceRepo = invoiceRepo;
-        _invoiceLineRepo = invoiceLineRepo;
-        _paymentRepo = paymentRepo;
-    }
+    private readonly IReservationRepository _reservationRepo = reservationRepo;
+    private readonly IRoomRepository _roomRepo = roomRepo;
+    private readonly IGenericRepository<Invoice> _invoiceRepo = invoiceRepo;
+    private readonly IGenericRepository<InvoiceLine> _invoiceLineRepo = invoiceLineRepo;
+    private readonly IGenericRepository<Payment> _paymentRepo = paymentRepo;
 
     public async Task CheckoutAsync(Guid reservationId, string? paymentReference = null)
     {

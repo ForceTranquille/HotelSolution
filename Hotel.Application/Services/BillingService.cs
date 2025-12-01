@@ -1,63 +1,93 @@
-﻿using Hotel.Application.Interfaces;
-using Hotel.Application.DTOs;
+﻿using Hotel.Application.DTOs.Billing;
+using Hotel.Application.DTOs.Billing.Payments;
+using Hotel.Application.Interfaces;
 using Hotel.Domain.Entities;
 
 namespace Hotel.Application.Services;
 
-public class BillingService : IBillingService
+public class BillingService(
+    IReservationRepository reservationRepo,
+    IGenericRepository<Invoice> invoiceRepo,
+    IGenericRepository<InvoiceLine> lineRepo,
+    IGenericRepository<Payment> paymentRepo) : IBillingService
 {
-    private readonly IReservationRepository _reservationRepo;
-    private readonly IGenericRepository<Invoice> _invoiceRepo;
-    private readonly IGenericRepository<InvoiceLine> _lineRepo;
-    private readonly IGenericRepository<Payment> _paymentRepo;
+    private readonly IReservationRepository _reservationRepo = reservationRepo;
+    private readonly IGenericRepository<Invoice> _invoiceRepo = invoiceRepo;
+    private readonly IGenericRepository<InvoiceLine> _lineRepo = lineRepo;
+    private readonly IGenericRepository<Payment> _paymentRepo = paymentRepo;
 
-    public BillingService(IReservationRepository reservationRepo, IGenericRepository<Invoice> invoiceRepo, IGenericRepository<InvoiceLine> lineRepo, IGenericRepository<Payment> paymentRepo)
+    public async Task<InvoiceResponseDto> CreateInvoiceForReservationAsync(Guid reservationId)
     {
-        _reservationRepo = reservationRepo;
-        _invoiceRepo = invoiceRepo;
-        _lineRepo = lineRepo;
-        _paymentRepo = paymentRepo;
-    }
+        var reservation = await _reservationRepo.GetByIdAsync(reservationId)
+            ?? throw new ArgumentException("Reservation not found");
 
-    public async Task<InvoiceDto> CreateInvoiceForReservationAsync(Guid reservationId)
-    {
-        var res = await _reservationRepo.GetByIdAsync(reservationId) ?? throw new ArgumentException("Reservation not found");
+        var invoice = new Invoice
+        {
+            ClientId = reservation.ClientId,
+            CreatedAt = DateTime.UtcNow,
+            TotalAmount = 0,
+            IsPaid = false
+        };
 
-        // create invoice with existing invoice lines (if any) or compute room charge
-        var invoice = new Invoice { ClientId = res.ClientId, TotalAmount = 0 };
         await _invoiceRepo.AddAsync(invoice);
         await _invoiceRepo.SaveChangesAsync();
 
-        // add room charge if reservation has room assigned
-        if (res.RoomId.HasValue)
+        // Ligne pour la chambre
+        if (reservation.RoomId.HasValue)
         {
-            // we need room repo to get price (could be passed or looked up)
-            // to keep self-contained, compute later by controller using RoomService or inject IRoomRepository
+            var line = new InvoiceLine
+            {
+                InvoiceId = invoice.Id,
+                Description = "Room charge",
+                Amount = 100m // à récupérer depuis RoomRepository
+            };
+            await _lineRepo.AddAsync(line);
+            await _lineRepo.SaveChangesAsync();
         }
 
-        // compute total from lines (initially zero)
-        invoice.TotalAmount = invoice.Lines.Sum(l => l.Amount);
+        // Calculer le total
+        var lines = (await _lineRepo.ListAsync()).Where(l => l.InvoiceId == invoice.Id);
+        invoice.TotalAmount = lines.Sum(l => l.Amount);
+
         _invoiceRepo.Update(invoice);
         await _invoiceRepo.SaveChangesAsync();
 
-        return new InvoiceDto(invoice.Id, invoice.ClientId, invoice.CreatedAt, invoice.TotalAmount, invoice.IsPaid);
+        return new InvoiceResponseDto(invoice);
     }
 
     public async Task RecordPaymentAsync(CreatePaymentDto dto)
     {
-        var invoice = (await _invoiceRepo.GetByIdAsync(dto.InvoiceId)) ?? throw new ArgumentException("Invoice not found");
-        var payment = new Payment { InvoiceId = dto.InvoiceId, Amount = dto.Amount, PaymentReference = dto.PaymentReference };
+        var invoice = await _invoiceRepo.GetByIdAsync(dto.InvoiceId)
+            ?? throw new ArgumentException("Invoice not found");
+
+        var payment = new Payment
+        {
+            InvoiceId = dto.InvoiceId,
+            Amount = dto.Amount,
+            PaymentReference = dto.PaymentReference,
+            PaidAt = DateTime.UtcNow
+        };
+
         await _paymentRepo.AddAsync(payment);
-        invoice.IsPaid = true;
-        invoice.TotalAmount = invoice.TotalAmount; // assumed already set
-        _invoiceRepo.Update(invoice);
         await _paymentRepo.SaveChangesAsync();
-        await _invoiceRepo.SaveChangesAsync();
+
+        // Mettre à jour le statut de la facture
+        var payments = (await _paymentRepo.ListAsync()).Where(p => p.InvoiceId == dto.InvoiceId);
+        var totalPaid = payments.Sum(p => p.Amount);
+
+        if (totalPaid >= invoice.TotalAmount)
+        {
+            invoice.IsPaid = true;
+            _invoiceRepo.Update(invoice);
+            await _invoiceRepo.SaveChangesAsync();
+        }
     }
 
-    public async Task<IEnumerable<InvoiceDto>> GetInvoicesForClientAsync(Guid clientId)
+    public async Task<IEnumerable<InvoiceResponseDto>> GetInvoicesForClientAsync(Guid clientId)
     {
-        var list = (await _invoiceRepo.ListAsync()).Where(i => i.ClientId == clientId);
-        return list.Select(i => new InvoiceDto(i.Id, i.ClientId, i.CreatedAt, i.TotalAmount, i.IsPaid));
+        var invoices = (await _invoiceRepo.ListAsync())
+            .Where(i => i.ClientId == clientId);
+
+        return invoices.Select(i => new InvoiceResponseDto(i));
     }
 }

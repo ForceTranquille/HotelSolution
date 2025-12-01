@@ -3,27 +3,60 @@ using Hotel.Domain.Entities;
 using Hotel.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
-namespace Hotel.Infrastructure.Repositories;
 
 
-public class ReservationRepository : GenericRepository<Reservation>, IReservationRepository
+namespace Hotel.Infrastructure.Repositories
 {
-    public ReservationRepository(HotelDbContext ctx) : base(ctx) { }
-
-    public async Task<IEnumerable<Reservation>> GetByDateRangeAsync(DateTime start, DateTime end)
+    public class ReservationRepository(HotelDbContext ctx) : GenericRepository<Reservation>(ctx), IReservationRepository
     {
-        return await _ctx.Reservations
-            .Include(r => r.Client)
-            .Include(r => r.Room)
-            .Where(r => r.StartDate < end && r.StartDate.AddDays(r.Nights) > start)
-            .ToListAsync();
-    }
 
-    public async Task<Reservation?> GetByReservationNumberAsync(string number)
-    {
-        return await _ctx.Reservations
-            .Include(r => r.Client)
-            .Include(r => r.Room)
-            .FirstOrDefaultAsync(r => r.ReservationNumber == number);
+        // ---------------------- GET BY DATE RANGE ----------------------
+        public async Task<IEnumerable<Reservation>> GetByDateRangeAsync(DateTime start, DateTime end)
+        {
+            return await _ctx.Reservations
+                .Include(r => r.Client)
+                .Include(r => r.Room)
+                .Where(r => r.StartDate < end && r.EndDate > start)
+                .ToListAsync();
+        }
+
+        // ---------------------- GET BY RESERVATION NUMBER ----------------------
+        public async Task<Reservation?> GetByReservationNumberAsync(string number)
+        {
+            return await _ctx.Reservations
+                .Include(r => r.Client)
+                .Include(r => r.Room)
+                .FirstOrDefaultAsync(r => r.ReservationNumber == number);
+        }
+
+        // ---------------------- CHECK ROOM OVERLAP ----------------------
+        public async Task<bool> HasOverlapAsync(Guid roomId, DateTime startDate, int nights, Guid? excludeReservationId = null)
+        {
+            var endDate = startDate.AddDays(nights);
+
+            IQueryable<Reservation> query = _ctx.Reservations
+                .Where(r => r.RoomId == roomId);
+
+            // Exclude current reservation (for updates)
+            if (excludeReservationId.HasValue)
+            {
+                query = query.Where(r => r.Id != excludeReservationId.Value);
+            }
+
+            return await query.AnyAsync(r =>
+                r.StartDate < endDate &&
+                r.EndDate > startDate
+            );
+        }
+
+        // ---------------------- PAGINATION (OPTIONAL) ----------------------
+        public async Task<List<Reservation>> ListAsync(int page, int pageSize)
+        {
+            return await _ctx.Reservations
+                .OrderByDescending(r => r.StartDate)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+        }
     }
 }

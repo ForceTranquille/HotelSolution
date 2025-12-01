@@ -7,12 +7,12 @@ namespace Hotel.Infrastructure.Repositories;
 
 public class ClientRepository : GenericRepository<Client>, IClientRepository
 {
-    public ClientRepository(HotelDbContext ctx) : base(ctx) { }
+    public ClientRepository(HotelDbContext ctx) : base(ctx)
+    {
+    }
 
     public async Task<Client?> GetByEmailAsync(string email)
     {
-        return await _ctx.Clients
-            .Include(c => c.Reservations)
-            .FirstOrDefaultAsync(c => c.Email == email);
+        return await _ctx.Clients.FirstOrDefaultAsync(c => c.Email == email);
     }
 }

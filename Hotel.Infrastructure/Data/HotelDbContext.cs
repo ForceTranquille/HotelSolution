@@ -1,50 +1,52 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Hotel.Domain.Entities;
 
-namespace Hotel.Infrastructure.Data;
-
-public class HotelDbContext : DbContext
+namespace Hotel.Infrastructure.Data
 {
-    public HotelDbContext(DbContextOptions<HotelDbContext> options) : base(options) { }
-
-    public DbSet<Client> Clients => Set<Client>();
-    public DbSet<Room> Rooms => Set<Room>();
-    public DbSet<Reservation> Reservations => Set<Reservation>();
-    public DbSet<Invoice> Invoices => Set<Invoice>();
-    public DbSet<InvoiceLine> InvoiceLines => Set<InvoiceLine>();
-    public DbSet<Payment> Payments => Set<Payment>();
-    public DbSet<RestaurantOrder> RestaurantOrders => Set<RestaurantOrder>();
-    public DbSet<OrderLine> OrderLines => Set<OrderLine>();
-    public DbSet<Employee> Employees => Set<Employee>();
-    public DbSet<PayrollRecord> PayrollRecords => Set<PayrollRecord>();
-
-    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    public class HotelDbContext(DbContextOptions<HotelDbContext> options) : DbContext(options)
     {
-        base.OnModelCreating(modelBuilder);
+        public DbSet<User> Users { get; set; } = null!;
+        public DbSet<Client> Clients { get; set; } = null!;
+        public DbSet<Room> Rooms { get; set; } = null!;
+        public DbSet<Reservation> Reservations { get; set; } = null!;
+        public DbSet<Invoice> Invoices { get; set; } = null!;
+        public DbSet<InvoiceLine> InvoiceLines { get; set; } = null!;
+        public DbSet<Payment> Payments { get; set; } = null!;
+        public DbSet<RestaurantOrder> RestaurantOrders { get; set; } = null!;
+        public DbSet<OrderLine> OrderLines { get; set; } = null!;
+        public DbSet<Employee> Employees { get; set; } = null!;
+        public DbSet<PayrollRecord> PayrollRecords { get; set; } = null!;
+        public DbSet<Service> Services { get; set; } = null!;
+        public DbSet<ServiceOrder> ServiceOrders { get; set; } = null!;
 
-        modelBuilder.Entity<Room>()
-            .Property(r => r.PricePerNight)
-            .HasPrecision(10, 2);
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
 
-        modelBuilder.Entity<Client>()
-            .HasMany(c => c.Reservations)
-            .WithOne(r => r.Client)
-            .HasForeignKey(r => r.ClientId);
+            modelBuilder.Entity<Room>()
+                .Property(r => r.PricePerNight)
+                .HasPrecision(10, 2);
 
-        modelBuilder.Entity<Reservation>()
-            .HasOne(r => r.Room)
-            .WithMany(rm => rm.Reservations)
-            .HasForeignKey(r => r.RoomId)
-            .OnDelete(DeleteBehavior.SetNull);
+            modelBuilder.Entity<Client>()
+                .HasMany(c => c.Reservations)
+                .WithOne(r => r.Client)
+                .HasForeignKey(r => r.ClientId);
 
-        modelBuilder.Entity<Invoice>()
-            .HasMany(i => i.Lines)
-            .WithOne(l => l.Invoice)
-            .HasForeignKey(l => l.InvoiceId);
+            modelBuilder.Entity<Reservation>()
+                .HasOne(r => r.Room)
+                .WithMany(rm => rm.Reservations)
+                .HasForeignKey(r => r.RoomId)
+                .OnDelete(DeleteBehavior.SetNull);
 
-        modelBuilder.Entity<RestaurantOrder>()
-            .HasMany(r => r.Lines)
-            .WithOne(l => l.RestaurantOrder)
-            .HasForeignKey(l => l.RestaurantOrderId);
+            modelBuilder.Entity<Invoice>()
+                .HasMany(i => i.Lines)
+                .WithOne(l => l.Invoice)
+                .HasForeignKey(l => l.InvoiceId);
+
+            modelBuilder.Entity<RestaurantOrder>()
+                .HasMany(r => r.Lines)
+                .WithOne(l => l.RestaurantOrder)
+                .HasForeignKey(l => l.RestaurantOrderId);
+        }
     }
 }

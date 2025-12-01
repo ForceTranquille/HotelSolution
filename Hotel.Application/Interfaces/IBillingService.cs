@@ -1,10 +1,11 @@
-﻿using Hotel.Application.DTOs;
+﻿using Hotel.Application.DTOs.Billing;
+using Hotel.Application.DTOs.Billing.Payments;
 
 namespace Hotel.Application.Interfaces;
 
 public interface IBillingService
 {
-    Task<InvoiceDto> CreateInvoiceForReservationAsync(Guid reservationId);
+    Task<InvoiceResponseDto> CreateInvoiceForReservationAsync(Guid reservationId);
     Task RecordPaymentAsync(CreatePaymentDto dto);
-    Task<IEnumerable<InvoiceDto>> GetInvoicesForClientAsync(Guid clientId);
+    Task<IEnumerable<InvoiceResponseDto>> GetInvoicesForClientAsync(Guid clientId);
 }

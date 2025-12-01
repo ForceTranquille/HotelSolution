@@ -1,42 +1,91 @@
-using Hotel.Infrastructure.Data;
-using Hotel.Application.Interfaces;
-using Hotel.Infrastructure.Repositories;
-using Microsoft.EntityFrameworkCore;
+﻿using Hotel.Application.Interfaces;
 using Hotel.Application.Services;
+using Hotel.Domain.Entities;
+using Hotel.Infrastructure.Data;
+using Hotel.Infrastructure.Repositories;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
+Console.WriteLine(builder.Configuration["JwtSettings:Key"]); // doit afficher la clé
 
-// Add services
-builder.Services.AddControllers()
-    .ConfigureApiBehaviorOptions(options =>
-    {
-        options.SuppressModelStateInvalidFilter = false;
-    });
-
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
-
-// DbContext (SQL Server)
+// -----------------------
+// 1. Configuration DbContext
+// -----------------------
 builder.Services.AddDbContext<HotelDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
-// Repositories DI
-builder.Services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
-builder.Services.AddScoped<IReservationRepository, ReservationRepository>();
-builder.Services.AddScoped<IRoomRepository, RoomRepository>();
-builder.Services.AddScoped<IClientRepository, ClientRepository>();
-builder.Services.AddScoped<IReservationService, ReservationService>();
-builder.Services.AddScoped<IRoomService, RoomService>();
-builder.Services.AddScoped<IClientService, ClientService>();
-builder.Services.AddScoped<ICheckInService, CheckInService>();
-builder.Services.AddScoped<ICheckOutService, CheckOutService>();
-builder.Services.AddScoped<IBillingService, BillingService>();
-builder.Services.AddScoped<IReportService, ReportService>();
-builder.Services.AddScoped<IPaymentRepository, PaymentRepository>();
+// -----------------------
+// 2. Configuration des services
+// -----------------------
+builder.Services.AddControllers();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
 
+// -----------------------
+// 3. Injection de dépendances
+// -----------------------
+// Repositories
+builder.Services.AddScoped<IUserRepository, UserRepository>();
+builder.Services.AddScoped<IClientRepository, ClientRepository>();
+builder.Services.AddScoped<IRoomRepository, RoomRepository>();
+builder.Services.AddScoped<IReservationRepository, ReservationRepository>();
+builder.Services.AddScoped<IServiceRepository, ServiceRepository>();
+builder.Services.AddScoped<IServiceOrderRepository, ServiceOrderRepository>();
+builder.Services.AddScoped<IServiceOrderService, ServiceOrderService>();
+
+// Services
+builder.Services.AddScoped<IServiceOrderService, ServiceOrderService>();
+builder.Services.AddScoped<IServiceService, ServiceService>();
+builder.Services.AddScoped<IUserService, UserService>();
+builder.Services.AddScoped<IClientService, ClientService>();
+builder.Services.AddScoped<IRoomService, RoomService>();
+builder.Services.AddScoped<IReservationService, ReservationService>();
+builder.Services.AddScoped<IServiceOrderRepository, ServiceOrderRepository>();
+
+// JWT et PasswordHasher
+builder.Services.AddSingleton<JwtService>();
+builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
+
+// -----------------------
+// 4. Configuration JWT
+// -----------------------
+var jwtSettings = builder.Configuration.GetSection("JwtSettings");
+var secretKey = jwtSettings["Secret"]
+    ?? throw new ArgumentNullException("JwtSettings:Secret is missing in appsettings.json");
+
+builder.Services.AddAuthentication(options =>
+{
+    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+})
+.AddJwtBearer(options =>
+{
+    options.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidateIssuer = true,
+        ValidateAudience = true,
+        ValidateLifetime = true,
+        ValidateIssuerSigningKey = true,
+        ValidIssuer = jwtSettings["Issuer"],
+        ValidAudience = jwtSettings["Audience"],
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey))
+    };
+});
+
+builder.Services.AddAuthorization();
+
+// -----------------------
+// 5. Build app
+// -----------------------
 var app = builder.Build();
 
-// Swagger in Development
+// -----------------------
+// 6. Middleware
+// -----------------------
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -44,14 +93,9 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseAuthentication();
 app.UseAuthorization();
-app.MapControllers();
 
-// Seed DB
-using (var scope = app.Services.CreateScope())
-{
-    var ctx = scope.ServiceProvider.GetRequiredService<HotelDbContext>();
-    await Hotel.Infrastructure.Data.HotelDbContextSeed.SeedAsync(ctx);
-}
+app.MapControllers();
 
 app.Run();
