@@ -1,4 +1,5 @@
-﻿namespace Hotel.Application.DTOs.Services
+﻿
+namespace Hotel.Application.DTOs.Services
 {
     public class ServiceResponseDto
     {

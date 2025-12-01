@@ -5,14 +5,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hotel.Infrastructure.Repositories
 {
-    public class InvoiceRepository : IInvoiceRepository
+    public class InvoiceRepository(HotelDbContext context) : IInvoiceRepository
     {
-        private readonly HotelDbContext _context;
-
-        public InvoiceRepository(HotelDbContext context)
-        {
-            _context = context;
-        }
+        private readonly HotelDbContext _context = context;
 
         // Récupérer toutes les factures
         public async Task<List<Invoice>> ListAsync()
@@ -43,5 +38,11 @@ namespace Hotel.Infrastructure.Repositories
         {
             await _context.SaveChangesAsync();
         }
+        // Supprimer une facture
+        public void Delete(Invoice invoice)
+        {
+            _context.Invoices.Remove(invoice);
+        }
+
     }
 }

@@ -29,7 +29,7 @@ namespace Hotel.Infrastructure.Repositories
             => await _context.Services.FirstOrDefaultAsync(s => s.Name == name);
 
         // Ajouter un service
-        public new async Task AddAsync(Service service)
+        public async Task AddAsync(Service service)
             => await _context.Services.AddAsync(service);
 
         // Mettre à jour un service

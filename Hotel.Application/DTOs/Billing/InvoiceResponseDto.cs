@@ -7,12 +7,25 @@ using System.Threading.Tasks;
 
 namespace Hotel.Application.DTOs.Billing
 {
-    public class InvoiceResponseDto(Invoice invoice)
+    public class InvoiceResponseDto
     {
-        public Guid Id { get; set; } = invoice.Id;
-        public Guid ClientId { get; set; } = invoice.ClientId;
-        public DateTime CreatedAt { get; set; } = invoice.CreatedAt;
-        public decimal TotalAmount { get; set; } = invoice.TotalAmount;
-        public bool IsPaid { get; set; } = invoice.IsPaid;
+        public Guid Id { get; set; }
+        public Guid ClientId { get; set; }
+        public decimal TotalAmount { get; set; }
+        public bool IsPaid { get; set; }
+        public DateTime CreatedAt { get; set; }
+
+        public InvoiceResponseDto() { }
+
+        public InvoiceResponseDto(Invoice invoice)
+        {
+            Id = invoice.Id;
+            ClientId = invoice.ClientId;
+            TotalAmount = invoice.TotalAmount;
+            IsPaid = invoice.IsPaid;
+            CreatedAt = invoice.CreatedAt;
+        }
     }
+
+    
 }

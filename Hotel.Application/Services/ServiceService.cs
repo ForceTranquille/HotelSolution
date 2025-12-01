@@ -43,13 +43,13 @@ namespace Hotel.Application.Services
         public async Task<List<ServiceResponseDto>> GetAllAsync()
         {
             var list = await _repo.ListAsync();
-            return list.Select(s => new ServiceResponseDto
+            return [.. list.Select(s => new ServiceResponseDto
             {
                 Id = s.Id,
                 Name = s.Name,
-                Description = s.Description,
+                Description = s.Description!,
                 Price = s.Price
-            }).ToList();
+            })];
         }
 
         public async Task<ServiceResponseDto?> GetByIdAsync(Guid id)
@@ -61,16 +61,15 @@ namespace Hotel.Application.Services
             {
                 Id = entity.Id,
                 Name = entity.Name,
-                Description = entity.Description,
+                Description = entity.Description!,
                 Price = entity.Price
             };
+
         }
 
         public async Task<ServiceResponseDto> UpdateAsync(Guid id, UpdateServiceDto dto)
         {
-            var entity = await _repo.GetByIdAsync(id);
-            if (entity == null) throw new Exception("Service not found");
-
+            var entity = await _repo.GetByIdAsync(id) ?? throw new Exception("Service not found");
             entity.Name = dto.Name;
             entity.Description = dto.Description;
             entity.Price = dto.Price;

@@ -25,6 +25,7 @@ namespace Hotel.Application.Interfaces
         /// </summary>
         Task AddAsync(Invoice invoice);
 
+        void Delete(Invoice invoice);
         /// <summary>
         /// Met à jour une facture existante.
         /// </summary>
