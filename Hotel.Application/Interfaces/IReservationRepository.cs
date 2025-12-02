@@ -16,6 +16,7 @@ public interface IReservationRepository : IGenericRepository<Reservation>
     /// Récupère une réservation à partir de son numéro unique.
     /// </summary>
     Task<Reservation?> GetByReservationNumberAsync(string number);
+    IQueryable<Reservation> Query();
 
     /// <summary>
     /// Vérifie si une chambre a des réservations qui se chevauchent.

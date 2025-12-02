@@ -22,6 +22,11 @@ builder.Services.AddDbContext<HotelDbContext>(options =>
 // 2. Configuration des services
 // -----------------------
 builder.Services.AddControllers();
+// Activer CORS
+builder.Services.AddCors(options => {
+    options.AddPolicy("DevCors", p => p.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod());
+});
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
@@ -89,15 +94,21 @@ builder.Services.AddAuthorization();
 // 5. Build app
 // -----------------------
 var app = builder.Build();
-
+app.UseCors("DevCors");
 // -----------------------
 // 6. Middleware
 // -----------------------
 if (app.Environment.IsDevelopment())
 {
+    app.UseDeveloperExceptionPage();
     app.UseSwagger();
-    app.UseSwaggerUI();
+    app.UseSwaggerUI(c =>
+    {
+        c.SwaggerEndpoint("/swagger/v1/swagger.json", "Hotel API V1");
+        c.RoutePrefix = string.Empty;
+    });
 }
+
 
 app.UseHttpsRedirection();
 app.UseAuthentication();

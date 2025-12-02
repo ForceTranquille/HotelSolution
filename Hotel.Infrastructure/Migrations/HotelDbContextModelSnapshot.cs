@@ -83,12 +83,17 @@ namespace Hotel.Infrastructure.Migrations
                     b.Property<bool>("IsPaid")
                         .HasColumnType("bit");
 
+                    b.Property<Guid?>("ReservationId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<decimal>("TotalAmount")
                         .HasColumnType("decimal(18,2)");
 
                     b.HasKey("Id");
 
                     b.HasIndex("ClientId");
+
+                    b.HasIndex("ReservationId");
 
                     b.ToTable("Invoices");
                 });
@@ -209,6 +214,9 @@ namespace Hotel.Infrastructure.Migrations
 
                     b.Property<int>("Nights")
                         .HasColumnType("int");
+
+                    b.Property<decimal>("Price")
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("ReservationNumber")
                         .IsRequired()
@@ -375,7 +383,13 @@ namespace Hotel.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Hotel.Domain.Entities.Reservation", "Reservation")
+                        .WithMany()
+                        .HasForeignKey("ReservationId");
+
                     b.Navigation("Client");
+
+                    b.Navigation("Reservation");
                 });
 
             modelBuilder.Entity("Hotel.Domain.Entities.InvoiceLine", b =>
@@ -432,8 +446,7 @@ namespace Hotel.Infrastructure.Migrations
 
                     b.HasOne("Hotel.Domain.Entities.Room", "Room")
                         .WithMany("Reservations")
-                        .HasForeignKey("RoomId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                        .HasForeignKey("RoomId");
 
                     b.Navigation("Client");
 

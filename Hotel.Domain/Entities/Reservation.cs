@@ -15,6 +15,7 @@ namespace Hotel.Domain.Entities
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
         public Room? Room { get; set; } // ça existe déjà
         public Client? Client { get; set; }
+        public decimal Price { get; set; }
 
     }
 }

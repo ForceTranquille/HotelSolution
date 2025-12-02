@@ -1,103 +1,107 @@
-﻿using Hotel.Application.DTOs;
-using Hotel.Application.DTOs.Reservations;
+﻿using Hotel.Application.DTOs.Reservations;
 using Hotel.Application.Interfaces;
 using Hotel.Domain.Entities;
 using Hotel.Domain.Enums;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace Hotel.Api.Controllers
 {
-    // ====================== RESERVATIONS CONTROLLER ======================
     [ApiController]
     [Route("api/[controller]")]
-    public class ReservationsController(
-        IReservationRepository reservationRepo,
-        IRoomRepository roomRepo,
-        IClientRepository clientRepo,
-        ILogger<ReservationsController> logger) : ControllerBase
+    public class ReservationsController : ControllerBase
     {
-        // ---------------------- Dépendances injectées ----------------------
-        private readonly IReservationRepository _reservationRepo = reservationRepo;
-        private readonly IRoomRepository _roomRepo = roomRepo;
-        private readonly IClientRepository _clientRepo = clientRepo;
-        private readonly ILogger<ReservationsController> _logger = logger;
+        private readonly IReservationRepository _reservationRepo;
+        private readonly IRoomRepository _roomRepo;
+        private readonly IClientRepository _clientRepo;
+        private readonly ILogger<ReservationsController> _logger;
 
-        // ---------------------- Helper DTO ----------------------
+        public ReservationsController(
+            IReservationRepository reservationRepo,
+            IRoomRepository roomRepo,
+            IClientRepository clientRepo,
+            ILogger<ReservationsController> logger)
+        {
+            _reservationRepo = reservationRepo;
+            _roomRepo = roomRepo;
+            _clientRepo = clientRepo;
+            _logger = logger;
+        }
+
         private static ReservationResponseDto ToDto(Reservation r) => new(r);
 
-        // ---------------------- CREATE RESERVATION ----------------------
+        // ------------------- CREATE -------------------
         [HttpPost]
-        public async Task<IActionResult> Create([FromBody] CreateReservationDto dto)
+        public async Task<IActionResult> Create([FromBody] CreateUpdateReservationDto dto)
         {
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
 
             try
             {
-                // 1️⃣ Vérifier si le client existe
                 var client = await _clientRepo.GetByIdAsync(dto.ClientId);
-                if (client == null)
-                    return NotFound($"Client with ID {dto.ClientId} not found.");
+                if (client == null) return NotFound($"Client {dto.ClientId} not found.");
 
                 Room? assignedRoom = null;
 
-                // 2️⃣ Vérifier si une chambre préférée est demandée
                 if (dto.PreferredRoomId.HasValue)
                 {
-                    Guid preferredRoomId = dto.PreferredRoomId.Value;
-                    var room = await _roomRepo.GetByIdAsync(preferredRoomId);
-                    if (room == null)
-                        return NotFound($"Preferred room with ID {preferredRoomId} does not exist.");
+                    var room = await _roomRepo.GetByIdAsync(dto.PreferredRoomId.Value);
+                    if (room == null) return NotFound("Preferred room does not exist.");
 
-                    bool roomTaken = await _reservationRepo.HasOverlapAsync(preferredRoomId, dto.StartDate, dto.Nights);
-                    if (roomTaken)
-                        return BadRequest("Preferred room is not available for the selected dates.");
+                    bool taken = await _reservationRepo.HasOverlapAsync(room.Id, dto.StartDate, dto.Nights);
+                    if (taken) return BadRequest("Preferred room is not available.");
 
                     assignedRoom = room;
                 }
+
+
                 else
                 {
-                    // 3️⃣ Sinon, assigner la première chambre disponible
                     var allRooms = await _roomRepo.ListAsync();
-                    foreach (var room in allRooms)
+                    assignedRoom = null;
+
+                    foreach (var r in allRooms)
                     {
-                        bool available = !await _reservationRepo.HasOverlapAsync(room.Id, dto.StartDate, dto.Nights);
+                        bool available = !await _reservationRepo.HasOverlapAsync(r.Id, dto.StartDate, dto.Nights);
                         if (available)
                         {
-                            assignedRoom = room;
+                            assignedRoom = r;
                             break;
                         }
                     }
 
                     if (assignedRoom == null)
-                        return BadRequest("No available rooms for the selected dates.");
+                        return BadRequest("No available rooms.");
                 }
 
-                // 4️⃣ Créer la réservation
+
+                if (assignedRoom == null) return BadRequest("No available rooms.");
+
+
                 var reservation = new Reservation
                 {
                     ClientId = dto.ClientId,
                     RoomId = assignedRoom?.Id,
                     StartDate = dto.StartDate,
                     Nights = dto.Nights,
-                    Status = ReservationStatus.Booked
+                    Status = Enum.TryParse<ReservationStatus>(dto.Status, out var st) ? st : ReservationStatus.Booked,
+                    Price = dto.Price
                 };
 
                 await _reservationRepo.AddAsync(reservation);
                 await _reservationRepo.SaveChangesAsync();
 
-                _logger.LogInformation("Created reservation {ReservationId} for client {ClientId}", reservation.Id, dto.ClientId);
-
                 return CreatedAtAction(nameof(Get), new { id = reservation.Id }, ToDto(reservation));
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error creating reservation for client {ClientId}", dto.ClientId);
+                _logger.LogError(ex, "Error creating reservation");
                 return StatusCode(500, "Internal server error");
             }
         }
 
-        // ---------------------- GET RESERVATION BY ID ----------------------
+        // ------------------- GET BY ID -------------------
         [HttpGet("{id}")]
         public async Task<IActionResult> Get(Guid id)
         {
@@ -105,17 +109,77 @@ namespace Hotel.Api.Controllers
             {
                 var res = await _reservationRepo.GetByIdAsync(id);
                 if (res == null) return NotFound();
-
                 return Ok(ToDto(res));
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error fetching reservation {ReservationId}", id);
+                _logger.LogError(ex, "Error fetching reservation");
                 return StatusCode(500, "Internal server error");
             }
         }
 
-        // ---------------------- UPDATE RESERVATION ----------------------
+        // ------------------- GET ALL WITH PAGINATION -------------------
+        [HttpGet]
+        public async Task<IActionResult> GetAll(
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 10,
+            [FromQuery] string? search = null,
+            [FromQuery] string? status = null,
+            [FromQuery] DateTime? dateFrom = null,
+            [FromQuery] DateTime? dateTo = null
+        )
+        {
+            try
+            {
+                var query = _reservationRepo.Query()
+                    .Include(r => r.Client)
+                    .Include(r => r.Room)
+                    .AsQueryable();
+
+                if (!string.IsNullOrWhiteSpace(search))
+                {
+                    query = query.Where(r =>
+                        (r.Client != null && r.Client.FullName.Contains(search)) ||
+                        (r.Room != null && r.Room.Number.ToString().Contains(search))
+                    );
+                }
+
+                if (!string.IsNullOrWhiteSpace(status))
+                    query = query.Where(r => r.Status.ToString() == status);
+
+                if (dateFrom.HasValue) query = query.Where(r => r.StartDate >= dateFrom.Value);
+                if (dateTo.HasValue) query = query.Where(r => r.EndDate <= dateTo.Value);
+
+                var totalCount = await query.CountAsync();
+
+                var results = await query
+                    .OrderByDescending(r => r.StartDate)
+                    .Skip((page - 1) * pageSize)
+                    .Take(pageSize)
+                    .ToListAsync();
+
+                var data = results.Select(r => new ReservationListDto
+                {
+                    Id = r.Id,
+                    Client = r.Client?.FullName ?? "",
+                    Room = r.Room?.Number ?? "",
+                    StartDate = r.StartDate,
+                    EndDate = r.EndDate,
+                    Status = r.Status.ToString(),
+                    Price = r.Price // ⚠ assure-toi que la colonne existe dans la DB
+                });
+
+                return Ok(new { data, totalCount });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error fetching reservations");
+                return StatusCode(500, ex.Message); // 🔹 retourne l’erreur réelle en dev
+            }
+        }
+
+
+        // ------------------- UPDATE -------------------
         [HttpPut("{id}")]
         public async Task<IActionResult> Update(Guid id, [FromBody] UpdateReservationDto dto)
         {
@@ -126,30 +190,19 @@ namespace Hotel.Api.Controllers
                 var res = await _reservationRepo.GetByIdAsync(id);
                 if (res == null) return NotFound();
 
-                // Mettre à jour les dates et le statut
                 res.StartDate = dto.StartDate;
                 res.Nights = dto.Nights;
                 res.Status = dto.Status;
 
-                // Si l'utilisateur souhaite changer de chambre
                 if (dto.RoomId.HasValue)
                 {
-                    Guid roomId = dto.RoomId.Value;
-                    var room = await _roomRepo.GetByIdAsync(roomId);
-                    if (room == null)
-                        return NotFound($"Room with ID {roomId} does not exist.");
+                    var room = await _roomRepo.GetByIdAsync(dto.RoomId.Value);
+                    if (room == null) return NotFound("Room does not exist.");
 
-                    bool hasConflict = await _reservationRepo.HasOverlapAsync(
-                        roomId,
-                        dto.StartDate,
-                        dto.Nights,
-                        excludeReservationId: id
-                    );
+                    bool conflict = await _reservationRepo.HasOverlapAsync(room.Id, dto.StartDate, dto.Nights, id);
+                    if (conflict) return BadRequest("Room not available for these dates.");
 
-                    if (hasConflict)
-                        return BadRequest("Room is not available for the selected dates.");
-
-                    res.RoomId = roomId;
+                    res.RoomId = room.Id;
                 }
 
                 _reservationRepo.Update(res);
@@ -159,12 +212,12 @@ namespace Hotel.Api.Controllers
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error updating reservation {ReservationId}", id);
+                _logger.LogError(ex, "Error updating reservation");
                 return StatusCode(500, "Internal server error");
             }
         }
 
-        // ---------------------- DELETE RESERVATION ----------------------
+        // ------------------- DELETE -------------------
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(Guid id)
         {
@@ -180,23 +233,7 @@ namespace Hotel.Api.Controllers
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error deleting reservation {ReservationId}", id);
-                return StatusCode(500, "Internal server error");
-            }
-        }
-
-        // ---------------------- GET ALL RESERVATIONS ----------------------
-        [HttpGet]
-        public async Task<IActionResult> GetAll(int page = 1, int pageSize = 50)
-        {
-            try
-            {
-                var list = await _reservationRepo.ListAsync(page, pageSize);
-                return Ok(list.Select(ToDto));
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error fetching reservations");
+                _logger.LogError(ex, "Error deleting reservation");
                 return StatusCode(500, "Internal server error");
             }
         }

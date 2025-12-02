@@ -32,11 +32,11 @@ namespace Hotel.Infrastructure.Data
                 .WithOne(r => r.Client)
                 .HasForeignKey(r => r.ClientId);
 
+
             modelBuilder.Entity<Reservation>()
-                .HasOne(r => r.Room)
-                .WithMany(rm => rm.Reservations)
-                .HasForeignKey(r => r.RoomId)
-                .OnDelete(DeleteBehavior.SetNull);
+                .Property(r => r.Price)
+                .HasColumnType("decimal(18,2)");
+
 
             modelBuilder.Entity<Invoice>()
                 .HasMany(i => i.Lines)
