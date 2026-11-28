@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🏨 HotelSolution
+# 🏨 HotelSolution-API
 
 **API REST de gestion hôtelière en ASP.NET Core (.NET 10)**: chambres, clients, réservations, facturation, paiements et services, en **Clean Architecture**, sécurisée par **JWT** et testée sur ses règles métier.
 
@@ -10,10 +10,10 @@
 [![SQL Server](https://img.shields.io/badge/SQL_Server-CC2927?logo=microsoftsqlserver&logoColor=white)](https://www.microsoft.com/sql-server)
 [![JWT](https://img.shields.io/badge/Auth-JWT-000000?logo=jsonwebtokens)](https://jwt.io)
 [![Tests](https://img.shields.io/badge/tests-MSTest-6C3483)](Hotel.Tests)
-[![Frontend](https://img.shields.io/badge/Frontend-Angular_21-DD0031?logo=angular&logoColor=white)](https://github.com/ForceTranquille/Hotel-FrontEnd)
+[![Frontend](https://img.shields.io/badge/Frontend-Angular_21-DD0031?logo=angular&logoColor=white)](https://github.com/ForceTranquille/HotelSolution-Web)
 
-![Interface](https://raw.githubusercontent.com/ForceTranquille/Hotel-FrontEnd/master/docs/screenshots/dashboard.png)
-<sub>Le frontend <a href="https://github.com/ForceTranquille/Hotel-FrontEnd">Hotel-FrontEnd</a> qui consomme cette API, avec des données de démonstration.</sub>
+![Interface](https://raw.githubusercontent.com/ForceTranquille/HotelSolution-Web/master/docs/screenshots/dashboard.png)
+<sub>Le frontend <a href="https://github.com/ForceTranquille/HotelSolution-Web">HotelSolution-Web</a> qui consomme cette API, avec des données de démonstration.</sub>
 
 </div>
 
@@ -123,8 +123,8 @@ public bool Overlaps(DateTime startDate, int nights)
 **Prérequis :** .NET 10 SDK, SQL Server LocalDB (installé avec Visual Studio) et l'outil `dotnet-ef`.
 
 ```bash
-git clone https://github.com/ForceTranquille/HotelSolution.git
-cd HotelSolution
+git clone https://github.com/ForceTranquille/HotelSolution-API.git
+cd HotelSolution-API
 
 # 1. Clé de signature JWT (32 caractères minimum), stockée hors du code
 dotnet user-secrets set "JwtSettings:Secret" "remplacez-par-une-cle-longue-et-aleatoire" --project Hotel.Api
@@ -137,7 +137,7 @@ dotnet ef database update --project Hotel.Infrastructure --startup-project Hotel
 dotnet run --project Hotel.Api
 ```
 
-Swagger s'ouvre sur **http://localhost:5204**. Pour l'interface, lancez ensuite [Hotel-FrontEnd](https://github.com/ForceTranquille/Hotel-FrontEnd).
+Swagger s'ouvre sur **http://localhost:5204**. Pour l'interface, lancez ensuite [HotelSolution-Web](https://github.com/ForceTranquille/HotelSolution-Web).
 
 **En production**, la clé se fournit par la variable d'environnement `JwtSettings__Secret`, et la base par `ConnectionStrings__DefaultConnection`.
 
