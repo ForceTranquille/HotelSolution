@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Compilation et tests (.NET 10)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer le SDK .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restaurer les paquets
+        run: dotnet restore HotelSolution.slnx
+
+      - name: Compiler
+        run: dotnet build HotelSolution.slnx --no-restore --configuration Release
+
+      - name: Lancer les tests
+        run: dotnet test HotelSolution.slnx --no-build --configuration Release --logger "trx;LogFileName=resultats.trx"
+
+      - name: Vérifier les paquets vulnérables
+        run: dotnet list HotelSolution.slnx package --vulnerable --include-transitive 2>&1 | tee vuln.txt; ! grep -q -E "Critical|High" vuln.txt

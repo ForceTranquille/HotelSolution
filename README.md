@@ -4,6 +4,7 @@
 
 **API REST de gestion hôtelière en ASP.NET Core (.NET 10)**: chambres, clients, réservations, facturation, paiements et services, en **Clean Architecture**, sécurisée par **JWT** et testée sur ses règles métier.
 
+[![CI](https://github.com/ForceTranquille/HotelSolution-API/actions/workflows/ci.yml/badge.svg)](https://github.com/ForceTranquille/HotelSolution-API/actions/workflows/ci.yml)
 [![.NET](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com)
 [![C#](https://img.shields.io/badge/C%23-14-239120?logo=csharp&logoColor=white)](https://learn.microsoft.com/dotnet/csharp/)
 [![EF Core](https://img.shields.io/badge/EF_Core-10-512BD4)](https://learn.microsoft.com/ef/core/)
