@@ -1,10 +1,12 @@
-﻿using Hotel.Application.Services;
+using Microsoft.AspNetCore.Authorization;
+using Hotel.Application.Services;
 using Hotel.Application.Interfaces;
 using Hotel.Domain.Entities;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Hotel.Api.Controllers
 {
+    [Authorize]
     [ApiController]
     [Route("api/[controller]")]
     public class ServiceOrdersController(

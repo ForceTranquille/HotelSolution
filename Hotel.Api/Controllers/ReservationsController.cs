@@ -1,4 +1,5 @@
-﻿using Hotel.Application.DTOs.Reservations;
+using Microsoft.AspNetCore.Authorization;
+using Hotel.Application.DTOs.Reservations;
 using Hotel.Application.Interfaces;
 using Hotel.Domain.Entities;
 using Hotel.Domain.Enums;
@@ -7,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hotel.Api.Controllers
 {
+    [Authorize]
     [ApiController]
     [Route("api/[controller]")]
     public class ReservationsController : ControllerBase

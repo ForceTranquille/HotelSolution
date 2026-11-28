@@ -1,4 +1,4 @@
-﻿using Hotel.Domain.Enums;
+using Hotel.Domain.Enums;
 
 namespace Hotel.Domain.Entities
 {
@@ -17,6 +17,17 @@ namespace Hotel.Domain.Entities
         public Client? Client { get; set; }
         public decimal Price { get; set; }
 
+        /// <summary>
+        /// Indique si cette réservation occupe la chambre pendant la période demandée.
+        /// Une réservation annulée ne bloque jamais la chambre.
+        /// Le jour de départ est libre : un client peut arriver le jour où un autre part.
+        /// </summary>
+        public bool Overlaps(DateTime startDate, int nights)
+        {
+            if (Status == ReservationStatus.Cancelled) return false;
+            var endDate = startDate.AddDays(nights);
+            return StartDate < endDate && EndDate > startDate;
+        }
     }
 }
 

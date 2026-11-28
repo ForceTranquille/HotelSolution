@@ -1,4 +1,5 @@
-﻿using Hotel.Application.DTOs;
+using Microsoft.AspNetCore.Authorization;
+using Hotel.Application.DTOs;
 using Hotel.Application.Interfaces;
 using Hotel.Domain.Entities;
 using Microsoft.AspNetCore.Mvc;
@@ -7,6 +8,7 @@ using System.ComponentModel.DataAnnotations;
 namespace Hotel.Api.Controllers
 {
     // ====================== ROOMS CONTROLLER ======================
+    [Authorize]
     [ApiController]
     [Route("api/[controller]")]
     public class RoomsController : ControllerBase

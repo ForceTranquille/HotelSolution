@@ -1,4 +1,4 @@
-﻿using Hotel.Application.DTOs.Reservations;
+using Hotel.Application.DTOs.Reservations;
 using Hotel.Application.Interfaces;
 using Hotel.Domain.Entities;
 using Hotel.Domain.Enums;
@@ -26,6 +26,9 @@ namespace Hotel.Application.Services
 
         public async Task<ReservationResultDto> CreateReservationAsync(CreateReservationDto dto)
         {
+            if (dto.Nights <= 0)
+                throw new ArgumentException("Nights must be greater than zero");
+
             // Vérifier que le client existe
             var client = await _clientRepo.GetByIdAsync(dto.ClientId);
             if (client == null)
@@ -44,7 +47,7 @@ namespace Hotel.Application.Services
 
                 // Vérifier si la chambre est déjà prise pour ces dates
                 bool roomTaken = conflicts.Any(r =>
-                    r.RoomId == preferredRoom.Id && r.Status != ReservationStatus.Cancelled);
+                    r.RoomId == preferredRoom.Id && r.Overlaps(dto.StartDate, dto.Nights));
 
                 if (roomTaken)
                     throw new InvalidOperationException("Preferred room is not available");
@@ -56,7 +59,7 @@ namespace Hotel.Application.Services
                 // Trouver la première chambre disponible
                 var allRooms = await _roomRepo.ListAsync();
                 var freeRoom = allRooms.FirstOrDefault(r =>
-                    !conflicts.Any(c => c.RoomId == r.Id && c.Status != ReservationStatus.Cancelled));
+                    !conflicts.Any(c => c.RoomId == r.Id && c.Overlaps(dto.StartDate, dto.Nights)));
 
                 if (freeRoom == null)
                     throw new InvalidOperationException("No available rooms for the selected dates");

@@ -1,4 +1,5 @@
-﻿using Hotel.Application.DTOs;
+using Microsoft.AspNetCore.Authorization;
+using Hotel.Application.DTOs;
 using Hotel.Application.DTOs.Clients;
 using Hotel.Application.DTOs.Reservations;
 using Hotel.Application.DTOs.Billing;
@@ -11,6 +12,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Hotel.Api.Controllers
 {
     // ====================== CLIENTS CONTROLLER ======================
+    [Authorize]
     [ApiController]
     [Route("api/[controller]")]
     public class ClientsController(IClientRepository clientRepo, ILogger<ClientsController> logger) : ControllerBase
