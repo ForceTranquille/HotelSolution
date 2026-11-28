@@ -1,4 +1,4 @@
-﻿using Hotel.Application.Interfaces;
+using Hotel.Application.Interfaces;
 using Hotel.Application.Services;
 using Hotel.Domain.Entities;
 using Hotel.Infrastructure.Data;
@@ -10,7 +10,6 @@ using Microsoft.IdentityModel.Tokens;
 using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
-Console.WriteLine(builder.Configuration["JwtSettings:Key"]); // doit afficher la clé
 
 // -----------------------
 // 1. Configuration DbContext
@@ -22,9 +21,12 @@ builder.Services.AddDbContext<HotelDbContext>(options =>
 // 2. Configuration des services
 // -----------------------
 builder.Services.AddControllers();
-// Activer CORS
-builder.Services.AddCors(options => {
-    options.AddPolicy("DevCors", p => p.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod());
+// CORS : seules les origines déclarées dans "Cors:AllowedOrigins" peuvent appeler l'API
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+    ?? ["http://localhost:4200"];
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("Frontend", p => p.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod());
 });
 
 builder.Services.AddEndpointsApiExplorer();
@@ -40,22 +42,17 @@ builder.Services.AddScoped<IRoomRepository, RoomRepository>();
 builder.Services.AddScoped<IReservationRepository, ReservationRepository>();
 builder.Services.AddScoped<IServiceRepository, ServiceRepository>();
 builder.Services.AddScoped<IServiceOrderRepository, ServiceOrderRepository>();
-builder.Services.AddScoped<IServiceOrderService, ServiceOrderService>();
 builder.Services.AddScoped<IInvoiceRepository, InvoiceRepository>();
 builder.Services.AddScoped<IPaymentRepository, PaymentRepository>();
-builder.Services.AddScoped<IPaymentRepository, PaymentRepository>();
+
 // Services
-builder.Services.AddScoped<IServiceOrderService, ServiceOrderService>();
-builder.Services.AddScoped<IServiceService, ServiceService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IClientService, ClientService>();
 builder.Services.AddScoped<IRoomService, RoomService>();
 builder.Services.AddScoped<IReservationService, ReservationService>();
-builder.Services.AddScoped<IServiceOrderRepository, ServiceOrderRepository>();
+builder.Services.AddScoped<IServiceService, ServiceService>();
+builder.Services.AddScoped<IServiceOrderService, ServiceOrderService>();
 builder.Services.AddScoped<IInvoiceService, InvoiceService>();
-builder.Services.AddScoped<IInvoiceRepository, InvoiceRepository>();
-builder.Services.AddScoped<IInvoiceService, InvoiceService>();
-builder.Services.AddScoped<IPaymentService, PaymentService>();
 builder.Services.AddScoped<IPaymentService, PaymentService>();
 
 // JWT et PasswordHasher
@@ -66,8 +63,15 @@ builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 // 4. Configuration JWT
 // -----------------------
 var jwtSettings = builder.Configuration.GetSection("JwtSettings");
-var secretKey = jwtSettings["Secret"]
-    ?? throw new ArgumentNullException("JwtSettings:Secret is missing in appsettings.json");
+// La clé n'est jamais versionnée : elle vient des user-secrets (développement)
+// ou d'une variable d'environnement JwtSettings__Secret (production).
+var secretKey = jwtSettings["Secret"];
+if (string.IsNullOrWhiteSpace(secretKey) || Encoding.UTF8.GetByteCount(secretKey) < 32)
+{
+    throw new InvalidOperationException(
+        "JwtSettings:Secret est absent ou trop court (32 caractères minimum). " +
+        "En développement : dotnet user-secrets set \"JwtSettings:Secret\" \"<votre-clé>\" --project Hotel.Api");
+}
 
 builder.Services.AddAuthentication(options =>
 {
@@ -94,7 +98,7 @@ builder.Services.AddAuthorization();
 // 5. Build app
 // -----------------------
 var app = builder.Build();
-app.UseCors("DevCors");
+app.UseCors("Frontend");
 // -----------------------
 // 6. Middleware
 // -----------------------
