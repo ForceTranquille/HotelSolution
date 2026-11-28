@@ -150,7 +150,7 @@ namespace Hotel.Api.Controllers
                     query = query.Where(r => r.Status.ToString() == status);
 
                 if (dateFrom.HasValue) query = query.Where(r => r.StartDate >= dateFrom.Value);
-                if (dateTo.HasValue) query = query.Where(r => r.EndDate <= dateTo.Value);
+                if (dateTo.HasValue) query = query.Where(r => r.StartDate.AddDays(r.Nights) <= dateTo.Value); // EndDate est calculé : EF Core ne peut pas le traduire en SQL
 
                 var totalCount = await query.CountAsync();
 
