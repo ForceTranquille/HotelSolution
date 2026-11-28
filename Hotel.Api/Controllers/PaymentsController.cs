@@ -1,4 +1,5 @@
-﻿using Hotel.Application.DTOs;
+using Microsoft.AspNetCore.Authorization;
+using Hotel.Application.DTOs;
 using Hotel.Application.DTOs.Billing.Payments;
 using Hotel.Application.Interfaces;
 using Hotel.Domain.Entities;
@@ -7,6 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Hotel.Api.Controllers
 {
     // ====================== PAYMENTS CONTROLLER ======================
+    [Authorize]
     [ApiController]
     [Route("api/[controller]")]
     public class PaymentsController(

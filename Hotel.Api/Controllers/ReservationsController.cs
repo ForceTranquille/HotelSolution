@@ -1,4 +1,5 @@
-﻿using Hotel.Application.DTOs.Reservations;
+using Microsoft.AspNetCore.Authorization;
+using Hotel.Application.DTOs.Reservations;
 using Hotel.Application.Interfaces;
 using Hotel.Domain.Entities;
 using Hotel.Domain.Enums;
@@ -7,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hotel.Api.Controllers
 {
+    [Authorize]
     [ApiController]
     [Route("api/[controller]")]
     public class ReservationsController : ControllerBase
@@ -148,7 +150,7 @@ namespace Hotel.Api.Controllers
                     query = query.Where(r => r.Status.ToString() == status);
 
                 if (dateFrom.HasValue) query = query.Where(r => r.StartDate >= dateFrom.Value);
-                if (dateTo.HasValue) query = query.Where(r => r.EndDate <= dateTo.Value);
+                if (dateTo.HasValue) query = query.Where(r => r.StartDate.AddDays(r.Nights) <= dateTo.Value); // EndDate est calculé : EF Core ne peut pas le traduire en SQL
 
                 var totalCount = await query.CountAsync();
 
